@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reset Key — SIYAM SHOP</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="shellHeader"></div>
+
+  <main class="main-wrap">
+    <div class="container" id="resetRoot">
+      <div class="card" style="text-align:center;padding:42px;">Loading...</div>
+    </div>
+  </main>
+
+  <div id="shellFooter"></div>
+  <script type="module">
+    import { apiFetch, escapeHtml, mountShell } from '/js/common.js';
+    const me = await mountShell({ activeNav: 'account' });
+    if (!me.user) {
+      window.location.href = '/login?next=%2Fkey-reset';
+    } else {
+      const [{ key_resets }, { orders }] = await Promise.all([
+        apiFetch('/api/user/key-resets'),
+        apiFetch('/api/user/orders')
+      ]);
+
+      const deliveredKeys = [];
+      for (const o of orders) {
+        for (const k of o.delivered_keys_list || []) {
+          deliveredKeys.push({ order_code: o.order_code, title: o.product_title, key: k });
+        }
+      }
+
+      const root = document.getElementById('resetRoot');
+      root.innerHTML = `
+        <div class="pd-layout">
+          <section class="card">
+            <h1 style="margin:0 0 6px;font-size:1.35rem;font-weight:800;">Request Key Reset</h1>
+            <p style="margin:0 0 16px;color:var(--text-muted);font-size:0.88rem;">Changed devices or need an HWID reset? Submit your key below for admin review.</p>
+            <div id="krAlert" class="alert" style="display:none;"></div>
+            <form id="krForm">
+              ${
+                deliveredKeys.length
+                  ? `<div class="form-group">
+                      <label class="form-label" for="krSelect">Pick from Purchased Keys (Optional)</label>
+                      <select id="krSelect" class="form-control">
+                        <option value="">-- Choose a delivered key or enter manually --</option>
+                        ${deliveredKeys
+                          .map(
+                            (dk) =>
+                              `<option value="${escapeHtml(dk.key)}" data-order="${escapeHtml(dk.order_code)}">${escapeHtml(dk.order_code)} — ${escapeHtml(dk.title)} (${escapeHtml(dk.key)})</option>`
+                          )
+                          .join('')}
+                      </select>
+                    </div>`
+                  : ''
+              }
+              <div class="form-group">
+                <label class="form-label" for="krOrderCode">Order Code (Optional)</label>
+                <input type="text" id="krOrderCode" class="form-control" placeholder="e.g. SS-1001" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="krKey">License Key *</label>
+                <input type="text" id="krKey" class="form-control" placeholder="Paste your license key" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="krReason">Reason *</label>
+                <textarea id="krReason" class="form-control" placeholder="e.g. Switched phone / formatted PC" required></textarea>
+              </div>
+              <button type="submit" id="krBtn" class="btn btn-blue" style="width:100%;padding:12px;">Submit Reset Request</button>
+            </form>
+          </section>
+
+          <section class="card">
+            <h2 style="margin:0 0 14px;font-size:1.05rem;font-weight:800;">My Reset Requests</h2>
+            ${
+              key_resets.length
+                ? `<div style="display:flex;flex-direction:column;gap:10px;">
+                    ${key_resets
+                      .map((r) => {
+                        const cls =
+                          r.status === 'approved'
+                            ? 'status-approved'
+                            : r.status === 'rejected'
+                            ? 'status-rejected'
+                            : 'status-pending';
+                        return `
+                          <div style="padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-alt);">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+                              <code style="font-size:0.82rem;">${escapeHtml(r.license_key)}</code>
+                              <span class="status-badge ${cls}">${escapeHtml(r.status.toUpperCase())}</span>
+                            </div>
+                            <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(r.reason)}</div>
+                            ${r.admin_note ? `<div style="font-size:0.78rem;color:var(--blue);margin-top:4px;">Admin: ${escapeHtml(r.admin_note)}</div>` : ''}
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>`
+                : `<div style="color:var(--text-muted);font-size:0.88rem;">No key reset requests submitted yet.</div>`
+            }
+          </section>
+        </div>
+      `;
+
+      const sel = document.getElementById('krSelect');
+      if (sel) {
+        sel.onchange = () => {
+          const opt = sel.options[sel.selectedIndex];
+          if (sel.value) {
+            document.getElementById('krKey').value = sel.value;
+            document.getElementById('krOrderCode').value = opt.dataset.order || '';
+          }
+        };
+      }
+
+      document.getElementById('krForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const alertEl = document.getElementById('krAlert');
+        alertEl.style.display = 'none';
+        const btn = document.getElementById('krBtn');
+        btn.disabled = true;
+        try {
+          await apiFetch('/api/key-resets', {
+            method: 'POST',
+            body: JSON.stringify({
+              order_code: document.getElementById('krOrderCode').value,
+              license_key: document.getElementById('krKey').value,
+              reason: document.getElementById('krReason').value
+            })
+          });
+          window.location.reload();
+        } catch (err) {
+          alertEl.className = 'alert alert-error';
+          alertEl.textContent = err.message;
+          alertEl.style.display = 'block';
+          btn.disabled = false;
+        }
+      };
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "siyam-shop",
+  "version": "1.0.0",
+  "description": "SIYAM SHOP - Digital Storefront & Admin Panel",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^2.5.0"
+  }
+}

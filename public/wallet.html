@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Top Up Wallet — SIYAM SHOP</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="shellHeader"></div>
+
+  <main class="main-wrap">
+    <div class="container" id="walletRoot">
+      <div class="card" style="text-align:center;padding:42px;">Loading wallet...</div>
+    </div>
+  </main>
+
+  <div id="shellFooter"></div>
+  <script type="module">
+    import { apiFetch, escapeHtml, mountShell } from '/js/common.js';
+
+    const me = await mountShell({ activeNav: 'wallet' });
+    if (!me.user) {
+      window.location.href = '/login?next=%2Fwallet';
+    } else {
+      const user = me.user;
+      const methods = (me.payment_methods || []).filter((m) => m.code !== 'wallet');
+      let selectedPm = methods[0] || null;
+      const { topups } = await apiFetch('/api/user/topups');
+      const root = document.getElementById('walletRoot');
+
+      function render() {
+        root.innerHTML = `
+          <div class="pd-layout">
+            <section class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+                <div>
+                  <h1 style="margin:0 0 4px;font-size:1.35rem;font-weight:800;">Top Up Wallet</h1>
+                  <p style="margin:0;color:var(--text-muted);font-size:0.88rem;">Add balance once and buy any service with instant key delivery.</p>
+                </div>
+                <div style="padding:10px 16px;border-radius:14px;background:var(--surface-alt);border:1px solid var(--border);">
+                  <div style="font-size:0.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Current Balance</div>
+                  <div class="tabular" style="font-size:1.25rem;font-weight:800;color:var(--teal);">$${Number(user.wallet_balance).toFixed(2)}</div>
+                </div>
+              </div>
+
+              <div id="topupAlert" class="alert" style="display:none;"></div>
+
+              <form id="topupForm">
+                <div class="form-group">
+                  <label class="form-label">Amount (USD)</label>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                    ${[1, 2, 5, 10, 25]
+                      .map((v) => `<button type="button" class="btn btn-outline btn-sm preset-amt" data-amt="${v}">$${v}</button>`)
+                      .join('')}
+                  </div>
+                  <input type="number" step="0.01" min="0.50" id="topupAmount" class="form-control" value="5.00" required />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Select Payment Method</label>
+                  <div class="pm-grid" id="walletPmGrid">
+                    ${methods
+                      .map(
+                        (m) => `
+                        <button type="button" class="pm-tile ${selectedPm?.code === m.code ? 'selected' : ''}" data-code="${escapeHtml(m.code)}">
+                          <div style="font-weight:800;">${escapeHtml(m.name)}</div>
+                          <div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(m.subtitle || m.currency_code)}</div>
+                        </button>
+                      `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+
+                ${
+                  selectedPm
+                    ? `<div style="padding:14px;border-radius:14px;background:var(--surface-alt);border:1px solid var(--border);margin-bottom:14px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                          <strong style="font-size:0.88rem;">Send Exact Amount:</strong>
+                          <strong class="tabular" id="localPayDisplay" style="color:var(--blue);font-size:1.05rem;"></strong>
+                        </div>
+                        <div class="key-code-box" style="margin-bottom:8px;">${escapeHtml(selectedPm.account_details)}</div>
+                        <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(selectedPm.instructions)}</div>
+                      </div>`
+                    : ''
+                }
+
+                <div class="form-group">
+                  <label class="form-label" for="topupTrxId">Transaction ID (TrxID / UTR) *</label>
+                  <input type="text" id="topupTrxId" class="form-control" placeholder="Enter payment transaction ID" required />
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="topupSender">Sender Number / Note (Optional)</label>
+                  <input type="text" id="topupSender" class="form-control" placeholder="e.g. 017XXXXXXXX" />
+                </div>
+
+                <button type="submit" id="topupSubmitBtn" class="btn btn-blue" style="width:100%;padding:13px;">Submit Top-Up Request</button>
+              </form>
+            </section>
+
+            <section class="card">
+              <h2 style="margin:0 0 14px;font-size:1.05rem;font-weight:800;">Top-Up History</h2>
+              ${
+                topups.length
+                  ? `<div style="display:flex;flex-direction:column;gap:10px;">
+                      ${topups
+                        .map((t) => {
+                          const cls =
+                            t.status === 'approved'
+                              ? 'status-approved'
+                              : t.status === 'rejected'
+                              ? 'status-rejected'
+                              : 'status-pending';
+                          return `
+                            <div style="padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-alt);">
+                              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+                                <strong class="tabular">+$${Number(t.amount_usd).toFixed(2)}</strong>
+                                <span class="status-badge ${cls}">${escapeHtml(t.status.toUpperCase())}</span>
+                              </div>
+                              <div style="font-size:0.78rem;color:var(--text-muted);">
+                                ${escapeHtml(t.payment_method_name)} (${escapeHtml(t.currency_symbol)}${Number(t.amount_local).toFixed(2)}) &middot; TrxID: <code>${escapeHtml(t.trx_id)}</code>
+                              </div>
+                              ${t.admin_note ? `<div style="font-size:0.76rem;color:var(--text-muted);margin-top:4px;">${escapeHtml(t.admin_note)}</div>` : ''}
+                            </div>
+                          `;
+                        })
+                        .join('')}
+                    </div>`
+                  : `<div style="color:var(--text-muted);font-size:0.88rem;">No top-up requests yet.</div>`
+              }
+            </section>
+          </div>
+        `;
+
+        const amtInput = document.getElementById('topupAmount');
+        const updateLocal = () => {
+          const usd = Number(amtInput.value || 0);
+          const el = document.getElementById('localPayDisplay');
+          if (el && selectedPm) {
+            const local = usd * Number(selectedPm.exchange_rate || 1);
+            el.textContent = `${selectedPm.currency_symbol}${local.toFixed(2)} ${selectedPm.currency_code}`;
+          }
+        };
+        amtInput.addEventListener('input', updateLocal);
+        root.querySelectorAll('.preset-amt').forEach((b) => {
+          b.onclick = () => {
+            amtInput.value = Number(b.dataset.amt).toFixed(2);
+            updateLocal();
+          };
+        });
+        root.querySelectorAll('#walletPmGrid .pm-tile').forEach((b) => {
+          b.onclick = () => {
+            selectedPm = methods.find((m) => m.code === b.dataset.code);
+            render();
+          };
+        });
+        updateLocal();
+
+        document.getElementById('topupForm').onsubmit = async (e) => {
+          e.preventDefault();
+          const alertEl = document.getElementById('topupAlert');
+          alertEl.style.display = 'none';
+          const btn = document.getElementById('topupSubmitBtn');
+          btn.disabled = true;
+          btn.textContent = 'Submitting...';
+
+          try {
+            await apiFetch('/api/wallet/topup', {
+              method: 'POST',
+              body: JSON.stringify({
+                amount_usd: Number(amtInput.value),
+                payment_method_code: selectedPm.code,
+                trx_id: document.getElementById('topupTrxId').value.trim(),
+                sender_info: document.getElementById('topupSender').value.trim()
+              })
+            });
+            window.location.reload();
+          } catch (err) {
+            alertEl.className = 'alert alert-error';
+            alertEl.textContent = err.message;
+            alertEl.style.display = 'block';
+            btn.disabled = false;
+            btn.textContent = 'Submit Top-Up Request';
+          }
+        };
+      }
+
+      render();
+    }
+  </script>
+</body>
+</html>

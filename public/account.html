@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Account — SIYAM SHOP</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="shellHeader"></div>
+
+  <main class="main-wrap">
+    <div class="container" id="accountRoot">
+      <div class="card" style="text-align:center;padding:42px;">Loading account...</div>
+    </div>
+  </main>
+
+  <div id="shellFooter"></div>
+  <script type="module">
+    import { apiFetch, escapeHtml, mountShell, showToast } from '/js/common.js';
+
+    const me = await mountShell({ activeNav: 'account' });
+    if (!me.user) {
+      window.location.href = '/login?next=%2Faccount';
+    } else {
+      const user = me.user;
+      const { orders } = await apiFetch('/api/user/orders');
+      const root = document.getElementById('accountRoot');
+
+      root.innerHTML = `
+        <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:20px;">
+          <div>
+            <h1 style="margin:0 0 4px;font-size:1.4rem;font-weight:800;">${escapeHtml(user.name)}</h1>
+            <div style="color:var(--text-muted);font-size:0.9rem;">${escapeHtml(user.email)} &middot; <strong style="text-transform:uppercase;color:var(--blue);">${escapeHtml(user.role)}</strong></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div style="padding:10px 16px;border-radius:14px;background:var(--surface-alt);border:1px solid var(--border);">
+              <div style="font-size:0.72rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;">Wallet Balance</div>
+              <div class="tabular" style="font-size:1.25rem;font-weight:800;color:var(--teal);">$${Number(user.wallet_balance).toFixed(2)}</div>
+            </div>
+            <a href="/wallet" class="btn btn-teal">+ Top Up Wallet</a>
+            ${user.role === 'admin' ? `<a href="/admin" class="btn btn-blue">Open Admin Panel</a>` : ''}
+            <button type="button" id="logoutBtn" class="btn btn-outline">Logout</button>
+          </div>
+        </div>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">My Orders &amp; Delivered Keys</h2>
+            <a href="/key-reset" class="btn btn-outline btn-sm">Request Key Reset</a>
+          </div>
+          ${
+            orders.length
+              ? `<div style="display:flex;flex-direction:column;gap:12px;">
+                  ${orders
+                    .map((o) => {
+                      const statusCls =
+                        o.status === 'completed'
+                          ? 'status-completed'
+                          : o.status === 'rejected'
+                          ? 'status-rejected'
+                          : 'status-pending';
+                      return `
+                        <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface-alt);">
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+                            <div>
+                              <strong>${escapeHtml(o.order_code)}</strong> &mdash;
+                              <span>${escapeHtml(o.product_title)} (${escapeHtml(o.package_label)} &times; ${o.quantity})</span>
+                            </div>
+                            <span class="status-badge ${statusCls}">${escapeHtml(o.status.toUpperCase())}</span>
+                          </div>
+                          <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:8px;">
+                            Paid: <strong class="tabular">${escapeHtml(o.currency_symbol)}${Number(o.total_local).toFixed(2)}</strong> via ${escapeHtml(o.payment_method_name)}
+                            ${o.trx_id ? ` &middot; TrxID: <code>${escapeHtml(o.trx_id)}</code>` : ''}
+                            &middot; ${new Date(o.created_at).toLocaleString()}
+                          </div>
+                          ${
+                            o.delivered_keys_list?.length
+                              ? `<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+                                  ${o.delivered_keys_list
+                                    .map(
+                                      (k) => `<div class="key-code-box">
+                                        <span>${escapeHtml(k)}</span>
+                                        <button type="button" class="btn btn-dark btn-sm copy-btn" data-key="${escapeHtml(k)}">Copy Key</button>
+                                      </div>`
+                                    )
+                                    .join('')}
+                                </div>`
+                              : o.admin_note
+                              ? `<div style="font-size:0.82rem;color:var(--text-muted);">Note: ${escapeHtml(o.admin_note)}</div>`
+                              : ''
+                          }
+                        </div>
+                      `;
+                    })
+                    .join('')}
+                </div>`
+              : `<div class="empty-state"><p style="margin:0 0 12px;">You haven't placed any orders yet.</p><a href="/" class="btn btn-blue">Browse Services</a></div>`
+          }
+        </section>
+
+        <section class="panel" style="max-width:520px;">
+          <h2 class="panel-title" style="margin-bottom:14px;">Update Profile &amp; Password</h2>
+          <div id="profMsg" class="alert" style="display:none;"></div>
+          <form id="profForm">
+            <div class="form-group">
+              <label class="form-label">Display Name</label>
+              <input type="text" id="profName" class="form-control" value="${escapeHtml(user.name)}" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Current Password (only if changing password)</label>
+              <input type="password" id="profCurPwd" class="form-control" placeholder="••••••••" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">New Password (optional)</label>
+              <input type="password" id="profNewPwd" class="form-control" placeholder="Min 6 characters" />
+            </div>
+            <button type="submit" class="btn btn-dark">Save Changes</button>
+          </form>
+        </section>
+      `;
+
+      root.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.onclick = () => {
+          navigator.clipboard?.writeText(btn.dataset.key);
+          showToast('License key copied!');
+        };
+      });
+
+      document.getElementById('logoutBtn').onclick = async () => {
+        await apiFetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/';
+      };
+
+      document.getElementById('profForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById('profMsg');
+        msg.style.display = 'none';
+        try {
+          await apiFetch('/api/user/profile', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: document.getElementById('profName').value,
+              current_password: document.getElementById('profCurPwd').value,
+              new_password: document.getElementById('profNewPwd').value
+            })
+          });
+          msg.className = 'alert alert-success';
+          msg.textContent = 'Profile updated successfully!';
+          msg.style.display = 'block';
+          document.getElementById('profCurPwd').value = '';
+          document.getElementById('profNewPwd').value = '';
+        } catch (err) {
+          msg.className = 'alert alert-error';
+          msg.textContent = err.message;
+          msg.style.display = 'block';
+        }
+      };
+    }
+  </script>
+</body>
+</html>

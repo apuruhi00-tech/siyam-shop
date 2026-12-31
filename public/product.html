@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Product checkout and instant key delivery at SIYAM SHOP." />
+  <title>Product — SIYAM SHOP</title>
+  <link rel="icon" type="image/jpeg" href="/assets/logo.jpg" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="shellHeader"></div>
+
+  <main class="main-wrap">
+    <div class="container" id="productPageRoot">
+      <div class="card" style="text-align:center;padding:42px;">Loading product details...</div>
+    </div>
+  </main>
+
+  <!-- Order Success / Key Delivery Modal -->
+  <div class="modal-backdrop" id="orderResultModal" role="dialog" aria-modal="true" aria-labelledby="orderResultTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 style="margin:0;font-size:1.1rem;" id="orderResultTitle">Order Created</h3>
+        <button type="button" class="drawer-close" id="orderResultClose">✕</button>
+      </div>
+      <div id="orderResultBody"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
+        <a href="/account" class="btn btn-blue">View My Orders</a>
+        <button type="button" class="btn btn-outline" id="orderResultOk">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="shellFooter"></div>
+  <script type="module" src="/js/product.js"></script>
+</body>
+</html>

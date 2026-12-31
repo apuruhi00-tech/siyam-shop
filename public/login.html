@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — SIYAM SHOP</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="shellHeader"></div>
+
+  <main class="main-wrap">
+    <div class="container" style="max-width:460px;">
+      <div class="card">
+        <div style="display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:var(--green-soft);color:var(--green);font-size:0.76rem;font-weight:800;margin-bottom:12px;">
+          <span style="width:8px;height:8px;border-radius:50%;background:var(--green);"></span>
+          Secure Login
+        </div>
+        <h1 style="margin:0 0 6px;font-size:1.45rem;font-weight:800;">Login to SIYAM SHOP</h1>
+        <p style="margin:0 0 18px;color:var(--text-muted);font-size:0.9rem;">Enter your email and password to manage orders, wallet &amp; keys.</p>
+
+        <div id="loginAlert" class="alert alert-error" style="display:none;"></div>
+
+        <form id="loginForm">
+          <div class="form-group">
+            <label class="form-label" for="loginEmail">Email Address</label>
+            <input type="email" id="loginEmail" class="form-control" placeholder="you@example.com" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="loginPassword">Password</label>
+            <div style="position:relative;">
+              <input type="password" id="loginPassword" class="form-control" placeholder="••••••••" required style="padding-right:64px;" />
+              <button type="button" id="togglePwdBtn" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);border:none;background:transparent;font-size:0.78rem;font-weight:700;color:var(--blue);cursor:pointer;">Show</button>
+            </div>
+          </div>
+          <button type="submit" id="loginSubmitBtn" class="btn btn-blue" style="width:100%;padding:12px;margin-top:4px;">Login</button>
+        </form>
+
+        <div style="text-align:center;margin-top:16px;font-size:0.88rem;color:var(--text-muted);">
+          Don't have an account? <a href="/register" style="color:var(--blue);font-weight:700;">Register Now</a>
+        </div>
+        <div style="text-align:center;margin-top:8px;font-size:0.78rem;color:var(--text-muted);">
+          <a href="/terms">Terms of Service</a> &middot; <a href="/privacy">Privacy Policy</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="shellFooter"></div>
+  <script type="module">
+    import { apiFetch, mountShell } from '/js/common.js';
+    const me = await mountShell({ activeNav: 'account' });
+    const params = new URLSearchParams(window.location.search);
+    const nextUrl = params.get('next') || '';
+
+    if (me.user) {
+      window.location.href = nextUrl || (me.user.role === 'admin' ? '/admin' : '/account');
+    }
+
+    const pwdInput = document.getElementById('loginPassword');
+    document.getElementById('togglePwdBtn').onclick = () => {
+      const hidden = pwdInput.type === 'password';
+      pwdInput.type = hidden ? 'text' : 'password';
+      document.getElementById('togglePwdBtn').textContent = hidden ? 'Hide' : 'Show';
+    };
+
+    document.getElementById('loginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const alertEl = document.getElementById('loginAlert');
+      alertEl.style.display = 'none';
+      const btn = document.getElementById('loginSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+
+      try {
+        const res = await apiFetch('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: document.getElementById('loginEmail').value,
+            password: pwdInput.value
+          })
+        });
+        window.location.href = nextUrl || (res.user.role === 'admin' ? '/admin' : '/account');
+      } catch (err) {
+        alertEl.textContent = err.message;
+        alertEl.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Login';
+      }
+    };
+  </script>
+</body>
+</html>
